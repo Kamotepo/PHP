@@ -1,0 +1,142 @@
+index.php
+<?php
+require_once 'Guestbook.php';
+$guestbook = new Guestbook();
+
+// Handle filter
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['user'])) {
+        $_SESSION['filter'] = htmlspecialchars(trim($_POST['user']));
+    }
+    if (isset($_POST['clear_filter'])) {
+        unset($_SESSION['filter']);
+    }
+}
+
+$filter = $_SESSION['filter'] ?? '';
+$messages = $guestbook->getMessages($filter);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Mini Guestbook</title>
+</head>
+<body>
+    <h1>Mini Guestbook</h1>
+
+    <p><a href="add.php">➕ Add a Message</a></p>
+
+    <hr />
+
+    <h2>Messages</h2>
+    <?php
+    if (empty($_SESSION['messages'])) {
+        echo "<p>No messages yet.</p>";
+    } else {
+        if ($filter !== '') {
+            echo "<p>Currently filtering by: <strong>" . htmlspecialchars($filter) . "</strong></p>";
+        }
+
+        if (empty($messages)) {
+            echo "<p>No messages found for that user.</p>";
+        } else {
+            echo "<ul>";
+            foreach ($messages as $msg) {
+                echo "<li><strong>" . $msg['name'] . ":</strong> " . $msg['message'] . "</li>";
+            }
+            echo "</ul>";
+        }
+    }
+    ?>
+
+    <hr />
+
+    <h3>Filter Messages</h3>
+    <form method="POST" action="">
+        <input type="text" name="user" placeholder="Enter name to filter" />
+        <button type="submit">Filter</button>
+        <button type="submit" name="clear_filter">Clear Filter</button>
+    </form>
+</body>
+</html>
+
+
+add.php
+<?php
+require_once 'Guestbook.php';
+$guestbook = new Guestbook();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = $_POST['name'] ?? '';
+    $message = $_POST['message'] ?? '';
+
+    if ($name !== '' && $message !== '') {
+        $guestbook->addMessage($name, $message);
+        $_SESSION['filter'] = htmlspecialchars(trim($name)); 
+        header("Location: index.php");
+        exit;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Add Message</title>
+</head>
+<body>
+    <h1>Add a Message</h1>
+    <form method="POST" action="">
+        <label>Name: <input type="text" name="name" required /></label><br /><br />
+        <label>Message: <br />
+            <textarea name="message" rows="4" cols="30" required></textarea>
+        </label><br /><br />
+        <button type="submit">Submit</button>
+    </form>
+    <p><a href="index.php">⬅ Back to Guestbook</a></p>
+</body>
+</html>
+
+
+Guestbook.php
+<?php
+session_start();
+
+class Guestbook {
+    private $messages;
+
+    public function __construct() {
+        if (!isset($_SESSION['messages'])) {
+            $_SESSION['messages'] = [];
+        }
+        $this->messages = &$_SESSION['messages']; 
+    }
+
+    public function addMessage(string $name, string $message): void {
+        $name = htmlspecialchars(trim($name));
+        $message = htmlspecialchars(trim($message));
+
+        if ($name === '' || $message === '') {
+            return;
+        }
+
+        foreach ($this->messages as $msg) {
+            if ($msg['name'] === $name && $msg['message'] === $message) {
+                return; // prevent duplicate
+            }
+        }
+
+        $this->messages[] = ['name' => $name, 'message' => $message];
+    }
+
+    public function getMessages(string $filter = ''): array {
+        if ($filter === '') {
+            return $this->messages;
+        }
+
+        return array_filter($this->messages, function ($msg) use ($filter) {
+            return strcasecmp($msg['name'], $filter) === 0;
+        });
+    }
+}
